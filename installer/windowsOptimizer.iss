@@ -1,4 +1,3 @@
-
 #define AppName "Windows Optimizer"
 #define AppVersion "1.0"
 #define AppExe "WindowsOptimizer.exe"
@@ -12,12 +11,13 @@ DefaultDirName={autopf}\Windows Optimizer
 DefaultGroupName=Windows Optimizer
 OutputDir=..\installer_output
 OutputBaseFilename=WindowsOptimizer_Setup
-SetupIconFile=..\assets\WindowsOptimizer.ico
+SetupIconFile=..\assets\windowsOptimizer.ico
 UninstallDisplayIcon={app}\{#AppExe}
-Compression=lzma
+Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
 PrivilegesRequired=admin
+ArchitecturesInstallIn64BitMode=x64compatible
 
 [Languages]
 Name: "spanish"; MessagesFile: "compiler:Languages\Spanish.isl"
@@ -26,14 +26,11 @@ Name: "spanish"; MessagesFile: "compiler:Languages\Spanish.isl"
 Name: "desktopicon"; Description: "Crear un acceso directo en el escritorio"; GroupDescription: "Accesos directos:"; Flags: checkedonce
 
 [Files]
-Source: "..\dist\WindowsOptimizer\*"; DestDir: "{app}"; \
-    Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\dist\WindowsOptimizer\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
 Name: "{group}\Windows Optimizer"; Filename: "{app}\{#AppExe}"
 Name: "{autodesktop}\Windows Optimizer"; Filename: "{app}\{#AppExe}"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\{#AppExe}"; \
-    Description: "Abrir Windows Optimizer"; \
-    Flags: postinstall nowait skipifsilent
+Filename: "{app}\{#AppExe}"; Description: "Abrir Windows Optimizer"; Flags: postinstall nowait skipifsilent
