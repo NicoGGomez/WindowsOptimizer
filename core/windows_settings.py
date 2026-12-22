@@ -31,15 +31,6 @@ class WindowsSettings:
         r"\Explorer\VisualEffects"
     )
 
-    # Animation-related bits mirrored in UserPreferencesMask.
-    # Actual live settings are applied through SystemParametersInfoW below.
-    # Only these bits are changed; all other user preferences are preserved.
-    ANIMATION_MASK_BITS = {
-        0: 0x0E,
-        1: 0x0C,
-        4: 0x02,
-    }
-
     SPI_SETANIMATION = 0x0049
 
     SPI_GETMENUANIMATION = 0x1002
@@ -106,95 +97,38 @@ class WindowsSettings:
         data = self._read_user_preferences_mask()
         return bool(data[4] & 0x02)
 
-    def _set_system_parameter_bool(self, action, enabled):
-        """Apply a BOOL system parameter and persist it in the user profile."""
-        value = wintypes.BOOL(bool(enabled))
+    def _set_pvparam_boolean(self, action, enabled):
+        """
+        Call SystemParametersInfo actions whose BOOL is encoded as the pvParam
+        pointer value itself (1 or 0), not as a pointer to a BOOL variable.
+        """
         result = self.user32.SystemParametersInfoW(
             action,
             0,
-            ctypes.byref(value),
+            ctypes.c_void_p(1 if enabled else 0),
             self.SPIF_UPDATEINIFILE | self.SPIF_SENDCHANGE,
         )
-        if not result:
-            raise ctypes.WinError(ctypes.get_last_error())
 
-    def _get_system_parameter_bool(self, action):
-        """Read a BOOL system parameter from Windows."""
-        value = wintypes.BOOL()
-        result = self.user32.SystemParametersInfoW(
-            action,
-            0,
-            ctypes.byref(value),
-            0,
-        )
         if not result:
             raise ctypes.WinError(ctypes.get_last_error())
-        return bool(value.value)
 
     def set_accessibility_animations(self, enabled):
-        """Set all six animation-related visual effects and verify each one."""
+        """Toggle the six remaining animation effects using native Win32 APIs."""
         enabled = bool(enabled)
 
-        # These are the individual Windows controls for the six options
-        # following TaskbarAnimations and MinAnimate in Performance Options.
-        animation_settings = (
-            ("animaciones del área de cliente", self.SPI_SETCLIENTAREAANIMATION,
-             self.SPI_GETCLIENTAREAANIMATION),
-            ("animación de menús", self.SPI_SETMENUANIMATION,
-             self.SPI_GETMENUANIMATION),
-            ("atenuación de selección", self.SPI_SETSELECTIONFADE,
-             self.SPI_GETSELECTIONFADE),
-            ("animación de información sobre herramientas",
-             self.SPI_SETTOOLTIPANIMATION, self.SPI_GETTOOLTIPANIMATION),
-            ("animación de cuadros combinados", self.SPI_SETCOMBOBOXANIMATION,
-             self.SPI_GETCOMBOBOXANIMATION),
-            ("desplazamiento suave de cuadros de lista",
-             self.SPI_SETLISTBOXSMOOTHSCROLLING,
-             self.SPI_GETLISTBOXSMOOTHSCROLLING),
+        # These SPI_SET actions expect pvParam = (PVOID)TRUE/FALSE.
+        # Passing ctypes.byref(BOOL(...)) is incorrect for these actions.
+        animation_actions = (
+            self.SPI_SETCLIENTAREAANIMATION,       # Animate controls/elements
+            self.SPI_SETMENUANIMATION,             # Fade/slide menus
+            self.SPI_SETSELECTIONFADE,             # Fade menu items after click
+            self.SPI_SETTOOLTIPANIMATION,          # Fade/slide tooltips
+            self.SPI_SETCOMBOBOXANIMATION,         # Slide open combo boxes
+            self.SPI_SETLISTBOXSMOOTHSCROLLING,    # Smooth-scroll list boxes
         )
 
-        # Apply the settings here; set_animations() calls this method again
-        # after all WM_SETTINGCHANGE notifications to prevent those broadcasts
-        # from restoring stale values.
-        for _, set_action, _ in animation_settings:
-            self._set_system_parameter_bool(set_action, enabled)
-
-        # Keep the corresponding registry bits synchronized while preserving
-        # every unrelated preference.
-        data = bytearray(self._read_user_preferences_mask())
-        for byte_index, bit_mask in self.ANIMATION_MASK_BITS.items():
-            if enabled:
-                data[byte_index] |= bit_mask
-            else:
-                data[byte_index] &= ~bit_mask
-
-        self.write_value(
-            self.ACCESSIBILITY_DESKTOP_KEY,
-            self.USER_PREFERENCES_MASK,
-            bytes(data),
-            winreg.REG_BINARY,
-        )
-
-        # Verify the actual Win32 settings, not only the registry mask.
-        failed = []
-        for label, _, get_action in animation_settings:
-            actual = self._get_system_parameter_bool(get_action)
-            if actual != enabled:
-                failed.append(label)
-
-        if failed:
-            state = "activar" if enabled else "desactivar"
-            raise RuntimeError(
-                f"Windows no permitió {state}: " + ", ".join(failed)
-            )
-
-        actual_mask_state = self.get_accessibility_animations()
-        if actual_mask_state != enabled:
-            current = self._read_user_preferences_mask().hex(" ")
-            raise RuntimeError(
-                "Windows no guardó UserPreferencesMask como se esperaba. "
-                f"Valor actual: {current}"
-            )
+        for action in animation_actions:
+            self._set_pvparam_boolean(action, enabled)
 
     def set_minimize_animations(self, enabled):
         """Set the separate minimize/restore window animation setting."""
@@ -264,7 +198,7 @@ class WindowsSettings:
     def set_animations(self, enabled):
         enabled = bool(enabled)
 
-        # Keep Windows in Custom mode so individual visual effects are honored.
+        # Custom mode allows Windows to honor individual visual-effect values.
         self.write_value(
             self.VISUAL_EFFECTS_KEY,
             "VisualFXSetting",
@@ -272,7 +206,7 @@ class WindowsSettings:
             winreg.REG_DWORD,
         )
 
-        # The two independent settings that already work.
+        # First two options: taskbar and minimize/maximize animations.
         self.set_minimize_animations(enabled)
         self.write_value(
             self.EXPLORER_KEY,
@@ -281,16 +215,12 @@ class WindowsSettings:
             winreg.REG_DWORD,
         )
 
-        # Notify Windows about registry changes first.
-        self.notify_windows(self.ACCESSIBILITY_DESKTOP_KEY)
-        self.notify_windows("WindowMetrics")
-        self.notify_windows(self.VISUAL_EFFECTS_KEY)
-
-        # IMPORTANT: apply the other six switches AFTER notifications.
-        # WM_SETTINGCHANGE can reload stale values and undo earlier SPI calls.
+        # Remaining six options: use the correct SystemParametersInfo pvParam.
         self.set_accessibility_animations(enabled)
 
-        # Report the state actually read back from the registry.
+        # Broadcast once after all requested settings have been applied.
+        self.notify_windows("VisualEffects")
+
         actual = self.get_accessibility_animations()
         print(
             f"Animaciones solicitadas: "
