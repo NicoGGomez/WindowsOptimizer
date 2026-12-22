@@ -1,4 +1,8 @@
+import sys
+from pathlib import Path
 
+from PySide6.QtCore import Qt, QRectF
+from PySide6.QtGui import QIcon, QPainter, QColor, QFont
 from PySide6.QtWidgets import (
     QMainWindow,
     QWidget,
@@ -7,424 +11,342 @@ from PySide6.QtWidgets import (
     QLabel,
     QPushButton,
     QFrame,
-    QCheckBox
+    QCheckBox,
+    QMessageBox,
 )
 
-from PySide6.QtCore import Qt, QRectF
-from PySide6.QtGui import QPainter, QColor
-from PySide6.QtWidgets import QMessageBox
 from core.optimizer import Optimizer
 
+
 class ToggleSwitch(QCheckBox):
+    """Interruptor personalizado: conserva el comportamiento de QCheckBox."""
 
     def __init__(self, parent=None):
         super().__init__(parent)
-
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setFixedSize(48, 26)
         self.setTristate(False)
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
 
     def hitButton(self, pos):
-        # Toda la superficie del interruptor responde al clic
         return self.rect().contains(pos)
 
     def paintEvent(self, event):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
 
-        # TRACK
-        track_color = (
-            QColor("#A855F7")
-            if self.isChecked()
-            else QColor("#30313D")
-        )
-
+        track_color = QColor("#A855F7") if self.isChecked() else QColor("#343541")
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(track_color)
+        painter.drawRoundedRect(QRectF(1, 2, 46, 22), 11, 11)
 
-        painter.drawRoundedRect(
-            QRectF(1, 2, 46, 22),
-            11,
-            11
-        )
-
-        # THUMB
         painter.setBrush(QColor("#FFFFFF"))
-
         thumb_x = 26 if self.isChecked() else 4
-
-        painter.drawEllipse(
-            QRectF(thumb_x, 5, 16, 16)
-        )
-
+        painter.drawEllipse(QRectF(thumb_x, 5, 16, 16))
         painter.end()
 
-class MainWindow(QMainWindow):
 
+class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
 
         self.optimizer = Optimizer()
 
         self.setWindowTitle("Windows Optimizer")
-        self.setMinimumSize(650, 520)
-        self.resize(720, 580)
+        icon_path = self.resource_path("assets/windowsOptimizer.ico")
+        self.setWindowIcon(QIcon(str(icon_path)))
+        self.setMinimumSize(680, 560)
+        self.resize(760, 620)
 
         self.init_ui()
         self.load_settings()
 
-    def init_ui(self):
+    def resource_path(self, relative_path):
+        if getattr(sys, "frozen", False):
+            base_path = Path(sys._MEIPASS)
+        else:
+            base_path = Path(__file__).resolve().parent.parent
+        return base_path / relative_path
 
+    def init_ui(self):
         central = QWidget()
         self.setCentralWidget(central)
-
+        central.setObjectName("central")
         central.setStyleSheet("""
-            QWidget {
-                background-color: #101116;
+            QWidget#central {
+                background-color: #111116;
                 color: #F4F4F5;
                 font-family: 'Segoe UI';
+            }
+            QLabel {
+                background: transparent;
+                border: none;
             }
         """)
 
         main_layout = QVBoxLayout(central)
-        main_layout.setContentsMargins(32, 28, 32, 28)
-        main_layout.setSpacing(22)
+        main_layout.setContentsMargins(34, 30, 34, 26)
+        main_layout.setSpacing(0)
 
-        # =========================
         # HEADER
-        # =========================
-
         header = QHBoxLayout()
+        header.setSpacing(14)
+
+        app_mark = QLabel("W")
+        app_mark.setFixedSize(42, 42)
+        app_mark.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        app_mark.setStyleSheet("""
+            QLabel {
+                background-color: #8B5CF6;
+                color: white;
+                border-radius: 12px;
+                font-size: 21px;
+                font-weight: 800;
+            }
+        """)
+        header.addWidget(app_mark)
 
         title_layout = QVBoxLayout()
-        title_layout.setSpacing(4)
+        title_layout.setSpacing(3)
 
         title = QLabel("Windows Optimizer")
         title.setStyleSheet("""
-            font-size: 25px;
+            font-size: 23px;
             font-weight: 700;
-            color: #FFFFFF;
+            color: #FAFAFA;
         """)
 
-        subtitle = QLabel(
-            "Optimizá los efectos visuales de Windows"
-        )
-        subtitle.setStyleSheet("""
-            font-size: 12px;
-            color: #92939F;
-        """)
+        subtitle = QLabel("Personalizá el rendimiento visual de Windows")
+        subtitle.setStyleSheet("font-size: 12px; color: #92929F;")
 
         title_layout.addWidget(title)
         title_layout.addWidget(subtitle)
-
         header.addLayout(title_layout)
         header.addStretch()
 
         version = QLabel("v1.0")
+        version.setAlignment(Qt.AlignmentFlag.AlignCenter)
         version.setStyleSheet("""
-            color: #A78BFA;
-            background-color: #29213F;
-            padding: 7px 12px;
-            border-radius: 8px;
-            font-weight: 600;
+            QLabel {
+                color: #C4B5FD;
+                background-color: #29213F;
+                border: 1px solid #40305F;
+                border-radius: 8px;
+                padding: 7px 12px;
+                font-size: 11px;
+                font-weight: 700;
+            }
         """)
-
-        header.addWidget(
-            version,
-            alignment=Qt.AlignmentFlag.AlignTop
-        )
-
+        header.addWidget(version, alignment=Qt.AlignmentFlag.AlignTop)
         main_layout.addLayout(header)
+        main_layout.addSpacing(28)
 
-        # =========================
-        # STATUS CARD
-        # =========================
-
+        # SYSTEM STATUS
         status_card = QFrame()
+        status_card.setObjectName("statusCard")
         status_card.setStyleSheet("""
-            QFrame {
-                background-color: #1B1C24;
-                border: 1px solid #292A35;
-                border-radius: 14px;
+            QFrame#statusCard {
+                background-color: #1A1A22;
+                border: 1px solid #2B2B36;
+                border-radius: 13px;
             }
         """)
 
         status_layout = QHBoxLayout(status_card)
-        status_layout.setContentsMargins(20, 18, 20, 18)
+        status_layout.setContentsMargins(18, 15, 18, 15)
+        status_layout.setSpacing(12)
+
+        status_dot = QLabel("●")
+        status_dot.setStyleSheet("color: #A78BFA; font-size: 17px;")
+        status_layout.addWidget(status_dot)
 
         status_text = QVBoxLayout()
-        status_text.setSpacing(5)
+        status_text.setSpacing(3)
 
         status_title = QLabel("Estado del sistema")
-        status_title.setStyleSheet("""
-            font-size: 14px;
-            font-weight: 600;
-            background: transparent;
-            border: none;
-        """)
+        status_title.setStyleSheet("font-size: 13px; font-weight: 650; color: #F4F4F5;")
 
-        self.status_label = QLabel("Configuración pendiente")
-        self.status_label.setStyleSheet("""
-            color: #A1A1AA;
-            font-size: 12px;
-            background: transparent;
-            border: none;
-        """)
+        self.status_label = QLabel("Detectando configuración...")
+        self.status_label.setStyleSheet("font-size: 11px; color: #92929F;")
 
         status_text.addWidget(status_title)
         status_text.addWidget(self.status_label)
-
         status_layout.addLayout(status_text)
         status_layout.addStretch()
 
         self.status_indicator = QLabel("●")
-        self.status_indicator.setStyleSheet("""
-            color: #A78BFA;
-            font-size: 20px;
-            background: transparent;
-            border: none;
-        """)
-
+        self.status_indicator.setStyleSheet("color: #A78BFA; font-size: 19px;")
         status_layout.addWidget(self.status_indicator)
 
         main_layout.addWidget(status_card)
+        main_layout.addSpacing(27)
 
-        # =========================
-        # SETTINGS TITLE
-        # =========================
-
+        # SETTINGS SECTION
+        section_header = QHBoxLayout()
         settings_title = QLabel("EFECTOS VISUALES")
         settings_title.setStyleSheet("""
-            color: #858694;
+            color: #858594;
             font-size: 10px;
             font-weight: 700;
-            letter-spacing: 1px;
-            background: transparent;
-            border: none;
+            letter-spacing: 1.2px;
         """)
+        section_header.addWidget(settings_title)
+        section_header.addStretch()
 
-        main_layout.addWidget(settings_title)
-
-        # =========================
-        # ANIMATIONS
-        # =========================
+        auto_label = QLabel("APLICACIÓN AUTOMÁTICA")
+        auto_label.setStyleSheet("""
+            color: #777784;
+            font-size: 9px;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+        """)
+        section_header.addWidget(auto_label)
+        main_layout.addLayout(section_header)
+        main_layout.addSpacing(12)
 
         self.animations_card = self.create_setting_card(
             "Animaciones",
-            "Desactiva las transiciones y animaciones de Windows.",
-            "Activar animaciones"
+            "Controla las transiciones y animaciones de ventanas, menús y controles.",
+            "Activadas",
+            "✦",
         )
-
         main_layout.addWidget(self.animations_card)
-
-        # =========================
-        # TRANSPARENCY
-        # =========================
+        main_layout.addSpacing(12)
 
         self.transparency_card = self.create_setting_card(
             "Transparencias",
-            "Elimina los efectos de transparencia de ventanas y barra de tareas.",
-            "Activar transparencias"
+            "Controla los efectos de transparencia de ventanas y barra de tareas.",
+            "Activadas",
+            "◈",
         )
-
         main_layout.addWidget(self.transparency_card)
 
-        # =========================
-        # FLEXIBLE SPACE
-        # =========================
-
         main_layout.addStretch()
+        main_layout.addSpacing(18)
 
-        # =========================
-        # ACTIONS
-        # =========================
+        # BOTTOM ACTIONS
+        bottom_line = QFrame()
+        bottom_line.setFixedHeight(1)
+        bottom_line.setStyleSheet("background-color: #292933; border: none;")
+        main_layout.addWidget(bottom_line)
+        main_layout.addSpacing(16)
 
-        actions = QHBoxLayout()
-        actions.setSpacing(12)
+        bottom = QHBoxLayout()
+        bottom.setSpacing(12)
 
-        self.restore_button = QPushButton("Restaurar")
-        self.restore_button.setCursor(
-            Qt.CursorShape.PointingHandCursor
-        )
-
+        self.restore_button = QPushButton("↺   Restaurar configuración")
+        self.restore_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.restore_button.setMinimumHeight(38)
         self.restore_button.setStyleSheet("""
             QPushButton {
-                background-color: #24252F;
-                color: #D4D4D8;
-                border: 1px solid #363743;
+                background-color: #20202A;
+                color: #D4D4DC;
+                border: 1px solid #353541;
                 border-radius: 9px;
-                padding: 12px 20px;
-            }
-
-            QPushButton:hover {
-                background-color: #30313D;
-            }
-
-            QPushButton:pressed {
-                background-color: #1B1C24;
-            }
-        """)
-
-        self.apply_button = QPushButton("Aplicar cambios")
-        self.apply_button.setCursor(
-            Qt.CursorShape.PointingHandCursor
-        )
-
-        self.apply_button.setStyleSheet("""
-            QPushButton {
-                background-color: #7C3AED;
-                color: white;
-                border: none;
-                border-radius: 9px;
-                padding: 12px 24px;
+                padding: 8px 14px;
+                font-size: 11px;
                 font-weight: 600;
             }
-
             QPushButton:hover {
-                background-color: #8B5CF6;
+                background-color: #2A2935;
+                border-color: #51416F;
+                color: #FFFFFF;
             }
-
             QPushButton:pressed {
-                background-color: #6D28D9;
+                background-color: #191921;
             }
         """)
+        bottom.addWidget(self.restore_button)
+        bottom.addStretch()
 
-        actions.addWidget(self.restore_button)
-        actions.addStretch()
-        actions.addWidget(self.apply_button)
-
-        main_layout.addLayout(actions)
-
-        # =========================
-        # FOOTER
-        # =========================
-
-        footer = QLabel(
-            "Windows Optimizer • Lightweight system utility"
-        )
-
-        footer.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        footer = QLabel("WINDOWS OPTIMIZER  •  LIGHTWEIGHT SYSTEM UTILITY")
+        footer.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         footer.setStyleSheet("""
-            color: #60616D;
-            font-size: 10px;
-            background: transparent;
-            border: none;
+            color: #666673;
+            font-size: 9px;
+            font-weight: 600;
+            letter-spacing: 0.4px;
         """)
+        bottom.addWidget(footer)
+        main_layout.addLayout(bottom)
 
-        main_layout.addSpacing(4)
-        main_layout.addWidget(footer)
-
-        # =========================
-        # BUTTON EVENTS
-        # =========================
-
-        # Los toggles aplican el cambio inmediatamente.
+        # EVENTS: los cambios se aplican inmediatamente.
         self.animations_toggle.toggled.connect(self.on_toggle_changed)
         self.transparency_toggle.toggled.connect(self.on_toggle_changed)
-
-        self.apply_button.clicked.connect(
-            lambda: self.apply_changes(show_message=True)
-        )
         self.restore_button.clicked.connect(self.restore_settings)
 
-    # =========================
-    # SETTING CARD
-    # =========================
-
-    def create_setting_card(
-        self,
-        title,
-        description,
-        checkbox_text
-    ):
-
+    def create_setting_card(self, title, description, checkbox_text, symbol):
         card = QFrame()
-        card.setMinimumHeight(112)
-
+        card.setObjectName("settingCard")
+        card.setMinimumHeight(126)
         card.setStyleSheet("""
-            QFrame {
-                background-color: #1B1C24;
-                border: 1px solid #292A35;
-                border-radius: 12px;
+            QFrame#settingCard {
+                background-color: #1A1A22;
+                border: 1px solid #2B2B36;
+                border-radius: 13px;
             }
         """)
 
         layout = QHBoxLayout(card)
-        layout.setContentsMargins(22, 18, 22, 18)
-        layout.setSpacing(20)
+        layout.setContentsMargins(19, 17, 19, 17)
+        layout.setSpacing(15)
 
-        # TEXT
-        text_layout = QVBoxLayout()
-        text_layout.setSpacing(8)
-
-        name = QLabel(title)
-        name.setStyleSheet("""
+        symbol_label = QLabel(symbol)
+        symbol_label.setFixedSize(40, 40)
+        symbol_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        symbol_label.setStyleSheet("""
             QLabel {
-                color: #F4F4F5;
-                font-size: 15px;
+                color: #C4B5FD;
+                background-color: #2B2140;
+                border: 1px solid #40305F;
+                border-radius: 11px;
+                font-size: 19px;
                 font-weight: 600;
-                background: transparent;
-                border: none;
             }
         """)
+        layout.addWidget(symbol_label, alignment=Qt.AlignmentFlag.AlignTop)
+
+        text_layout = QVBoxLayout()
+        text_layout.setSpacing(6)
+
+        name = QLabel(title)
+        name.setStyleSheet("color: #F4F4F5; font-size: 14px; font-weight: 650;")
 
         desc = QLabel(description)
         desc.setWordWrap(True)
-        desc.setStyleSheet("""
-            QLabel {
-                color: #92939F;
-                font-size: 12px;
-                background: transparent;
-                border: none;
-            }
-        """)
+        desc.setMaximumWidth(390)
+        desc.setStyleSheet("color: #92929F; font-size: 11px; line-height: 1.4;")
 
         text_layout.addWidget(name)
         text_layout.addWidget(desc)
         text_layout.addStretch()
-
         layout.addLayout(text_layout, 1)
 
-        # SWITCH
-        switch_container = QHBoxLayout()
-        switch_container.setSpacing(10)
+        switch_layout = QVBoxLayout()
+        switch_layout.setSpacing(7)
+        switch_layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
         toggle = ToggleSwitch()
+        switch_layout.addWidget(toggle, alignment=Qt.AlignmentFlag.AlignCenter)
 
         label = QLabel(checkbox_text)
-        label.setStyleSheet("""
-            QLabel {
-                color: #D4D4D8;
-                font-size: 11px;
-                background: transparent;
-                border: none;
-            }
-        """)
+        label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        label.setStyleSheet("color: #B8B8C3; font-size: 10px; font-weight: 600;")
+        switch_layout.addWidget(label)
 
-        switch_container.addWidget(toggle)
-        switch_container.addWidget(label)
+        layout.addLayout(switch_layout)
 
-        layout.addLayout(switch_container)
-
-        # REFERENCES
         if title == "Animaciones":
             self.animations_toggle = toggle
-
         elif title == "Transparencias":
             self.transparency_toggle = toggle
 
         return card
 
-    # =========================
-    # ACTIONS
-    # =========================
-
-    
     def load_settings(self):
         state = self.optimizer.get_state()
 
-        # Evita que setChecked dispare la aplicación durante la carga o rollback.
+        # Evita aplicar cambios mientras se cargan los valores.
         self.animations_toggle.blockSignals(True)
         self.transparency_toggle.blockSignals(True)
         try:
@@ -434,14 +356,10 @@ class MainWindow(QMainWindow):
             self.animations_toggle.blockSignals(False)
             self.transparency_toggle.blockSignals(False)
 
-        self.status_label.setText("Configuración detectada")
-        self.status_indicator.setStyleSheet(
-            "color: #A78BFA; font-size: 20px;"
-        )
-
+        self.status_label.setText("Configuración detectada correctamente")
+        self.status_indicator.setStyleSheet("color: #A78BFA; font-size: 19px;")
 
     def on_toggle_changed(self, _checked):
-        # Aplicación inmediata al cambiar cualquiera de los dos interruptores.
         self.apply_changes(show_message=False)
 
     def apply_changes(self, show_message=True):
@@ -462,66 +380,50 @@ class MainWindow(QMainWindow):
                 )
 
             self.status_label.setText("Cambios aplicados correctamente")
-            self.status_indicator.setStyleSheet(
-                "color: #22C55E; font-size: 20px;"
-            )
+            self.status_indicator.setStyleSheet("color: #22C55E; font-size: 19px;")
 
             if show_message:
                 QMessageBox.information(
                     self,
                     "Windows Optimizer",
-                    "Los cambios se aplicaron correctamente."
+                    "Los cambios se aplicaron correctamente.",
                 )
 
         except Exception as error:
             self.status_label.setText("Error al aplicar cambios")
-            self.status_indicator.setStyleSheet(
-                "color: #EF4444; font-size: 20px;"
-            )
+            self.status_indicator.setStyleSheet("color: #EF4444; font-size: 19px;")
             self.load_settings()
             QMessageBox.critical(
                 self,
                 "Error",
-                f"No se pudieron aplicar los cambios:\n\n{error}"
+                f"No se pudieron aplicar los cambios:\n\n{error}",
             )
-
 
     def restore_settings(self):
-
         try:
             self.optimizer.restore()
-
             self.load_settings()
 
-            self.status_label.setText(
-                "Configuración original restaurada"
-            )
-
-            self.status_indicator.setStyleSheet(
-                "color: #22C55E; font-size: 20px;"
-            )
+            self.status_label.setText("Configuración original restaurada")
+            self.status_indicator.setStyleSheet("color: #22C55E; font-size: 19px;")
 
             QMessageBox.information(
                 self,
                 "Windows Optimizer",
-                "La configuración original fue restaurada."
+                "La configuración original fue restaurada.",
             )
 
         except FileNotFoundError:
-
             QMessageBox.warning(
                 self,
                 "Windows Optimizer",
-                "No hay una copia de seguridad disponible."
+                "No hay una copia de seguridad disponible.",
             )
 
         except Exception as error:
-
             QMessageBox.critical(
                 self,
                 "Error",
-                f"No se pudo restaurar la configuración:\n\n{error}"
+                f"No se pudo restaurar la configuración:\n\n{error}",
             )
-
             self.load_settings()
-

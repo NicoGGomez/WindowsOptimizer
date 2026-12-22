@@ -16,9 +16,15 @@ if errorlevel 1 (
     exit /b 1
 )
 
-python -m pip install --upgrade pip
-python -m pip install -r requirements.txt
-python -m pip install pyinstaller
+python -m PyInstaller ^
+    --noconfirm ^
+    --clean ^
+    --windowed ^
+    --onedir ^
+    --name WindowsOptimizer ^
+    --icon=assets\WindowsOptimizer.ico ^
+    --add-data "assets\WindowsOptimizer.ico;assets" ^
+    main.py
 
 if errorlevel 1 goto error
 
