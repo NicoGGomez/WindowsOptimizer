@@ -1,5 +1,33 @@
-.env
-venv/
+
+# Entornos virtuales
 .venv/
+venv/
+env/
+
+# Variables de entorno
+.env
+.env.*
+
+# Python
 __pycache__/
-*.pyc
+*.py[cod]
+*$py.class
+
+# Archivos temporales
+*.log
+*.tmp
+.pytest_cache/
+.mypy_cache/
+
+# Compilación y ejecutables
+build/
+dist/
+*.spec
+
+# Windows
+Thumbs.db
+Desktop.ini
+
+# IDE
+.vscode/
+.idea/
