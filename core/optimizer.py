@@ -1,12 +1,12 @@
+import winreg
 import json
 import os
-from pathlib import Path
-import winreg
 
+from pathlib import Path
 from core.windows_settings import WindowsSettings
 
-
 class Optimizer:
+
     def __init__(self):
         self.settings = WindowsSettings()
 
@@ -88,6 +88,7 @@ class Optimizer:
             backup = json.load(file)
 
         changed_keys = set()
+        
         for entry in backup:
             key_path = entry["key"]
             value_name = entry["name"]
@@ -118,6 +119,7 @@ class Optimizer:
         # Notify each affected area only after all original values are restored.
         for key_path in sorted(changed_keys):
             self.settings.notify_windows(key_path)
+
         self.settings.notify_windows("WindowMetrics")
         self.settings.notify_windows("ImmersiveColorSet")
 

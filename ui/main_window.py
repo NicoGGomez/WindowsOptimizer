@@ -1,8 +1,7 @@
 import sys
-from pathlib import Path
 
+from PySide6.QtGui import QIcon, QPainter, QColor
 from PySide6.QtCore import Qt, QRectF
-from PySide6.QtGui import QIcon, QPainter, QColor, QFont
 from PySide6.QtWidgets import (
     QMainWindow,
     QWidget,
@@ -16,7 +15,7 @@ from PySide6.QtWidgets import (
 )
 
 from core.optimizer import Optimizer
-
+from pathlib import Path
 
 class ToggleSwitch(QCheckBox):
     """Interruptor personalizado: conserva el comportamiento de QCheckBox."""
@@ -47,6 +46,7 @@ class ToggleSwitch(QCheckBox):
 
 
 class MainWindow(QMainWindow):
+
     def __init__(self):
         super().__init__()
 

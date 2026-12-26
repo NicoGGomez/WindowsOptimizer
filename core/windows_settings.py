@@ -1,8 +1,8 @@
 import subprocess
 import winreg
 import ctypes
-from ctypes import wintypes
 
+from ctypes import wintypes
 
 class ANIMATIONINFO(ctypes.Structure):
     _fields_ = [
@@ -10,9 +10,8 @@ class ANIMATIONINFO(ctypes.Structure):
         ("iMinAnimate", ctypes.c_int),
     ]
 
-
 class WindowsSettings:
-    """Read and modify Windows user-interface visual settings."""
+    """Obtiene y modifica la configuracion de interfaz visual del usuario."""
 
     ACCESSIBILITY_DESKTOP_KEY = r"Control Panel\Desktop"
     USER_PREFERENCES_MASK = "UserPreferencesMask"
@@ -22,10 +21,12 @@ class WindowsSettings:
         r"Software\Microsoft\Windows\CurrentVersion"
         r"\Explorer\Advanced"
     )
+
     PERSONALIZE_KEY = (
         r"Software\Microsoft\Windows\CurrentVersion"
         r"\Themes\Personalize"
     )
+
     VISUAL_EFFECTS_KEY = (
         r"Software\Microsoft\Windows\CurrentVersion"
         r"\Explorer\VisualEffects"
@@ -93,7 +94,7 @@ class WindowsSettings:
         return bytes(value)
 
     def get_accessibility_animations(self):
-        """Read the Windows 11 Animation effects switch from the registry."""
+        """Obtiene la configuracion de efectos visuales del registro de Windows 11"""
         data = self._read_user_preferences_mask()
         return bool(data[4] & 0x02)
 
