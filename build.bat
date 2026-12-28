@@ -1,3 +1,4 @@
+
 @echo off
 setlocal
 
@@ -11,7 +12,7 @@ echo.
 where python >nul 2>nul
 
 if errorlevel 1 (
-    echo No se encontro Python.
+    echo ERROR: No se encontro Python.
     pause
     exit /b 1
 )
