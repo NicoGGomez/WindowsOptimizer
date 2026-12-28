@@ -1,5 +1,15 @@
 #define AppName "Windows Optimizer"
-#define AppVersion "1.0"
+#define AppVersion "1.0.1"
+#define AppExe "WindowsOptimizer.exe"
+
+
+#define AppName "Windows Optimizer"
+#define AppVersion "1.0.1"
+#define AppExe "WindowsOptimizer.exe"
+
+
+#define AppName "Windows Optimizer"
+#define AppVersion "1.0.1"
 #define AppExe "WindowsOptimizer.exe"
 
 [Setup]
@@ -10,7 +20,7 @@ AppPublisher=Windows Optimizer
 DefaultDirName={autopf}\Windows Optimizer
 DefaultGroupName=Windows Optimizer
 OutputDir=..\installer_output
-OutputBaseFilename=WindowsOptimizer_Setup
+OutputBaseFilename=WindowsOptimizer_Setup_{#AppVersion}
 SetupIconFile=..\assets\windowsOptimizer.ico
 UninstallDisplayIcon={app}\{#AppExe}
 Compression=lzma2

@@ -1,7 +1,7 @@
 import sys
 
-from PySide6.QtGui import QIcon, QPainter, QColor
-from PySide6.QtCore import Qt, QRectF
+from PySide6.QtGui import QIcon, QPainter, QColor, QPen
+from PySide6.QtCore import Qt, QRectF, QTimer, QThread, Signal
 from PySide6.QtWidgets import (
     QMainWindow,
     QWidget,
@@ -17,32 +17,115 @@ from PySide6.QtWidgets import (
 from core.optimizer import Optimizer
 from pathlib import Path
 
+
 class ToggleSwitch(QCheckBox):
-    """Interruptor personalizado: conserva el comportamiento de QCheckBox."""
 
     def __init__(self, parent=None):
         super().__init__(parent)
+
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setFixedSize(48, 26)
         self.setTristate(False)
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
 
+        self.loading = False
+        self.angle = 0
+
+        self.timer = QTimer(self)
+        self.timer.timeout.connect(self.animate_spinner)
+
     def hitButton(self, pos):
         return self.rect().contains(pos)
+
+    def set_loading(self, loading):
+        self.loading = loading
+
+        if loading:
+            self.timer.start(40)
+        else:
+            self.timer.stop()
+            self.angle = 0
+
+        self.update()
+
+    def animate_spinner(self):
+        self.angle = (self.angle + 30) % 360
+        self.update()
 
     def paintEvent(self, event):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
 
-        track_color = QColor("#A855F7") if self.isChecked() else QColor("#343541")
+        track_color = (
+            QColor("#8B5CF6")
+            if self.isChecked()
+            else QColor("#343541")
+        )
+
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(track_color)
         painter.drawRoundedRect(QRectF(1, 2, 46, 22), 11, 11)
 
-        painter.setBrush(QColor("#FFFFFF"))
         thumb_x = 26 if self.isChecked() else 4
-        painter.drawEllipse(QRectF(thumb_x, 5, 16, 16))
+
+        if self.loading:
+            # Indicador giratorio dentro del círculo.
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.setPen(
+                QPen(QColor("#FFFFFF"), 2.2)
+            )
+
+            painter.drawArc(
+                QRectF(thumb_x + 2, 7, 12, 12),
+                self.angle * 16,
+                250 * 16
+            )
+
+        else:
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor("#FFFFFF"))
+            painter.drawEllipse(
+                QRectF(thumb_x, 5, 16, 16)
+            )
+
         painter.end()
+
+
+class ApplyWorker(QThread):
+
+    finished_successfully = Signal(dict)
+    failed = Signal(str)
+
+    def __init__(self, optimizer, animations, transparency):
+        super().__init__()
+
+        self.optimizer = optimizer
+        self.animations = animations
+        self.transparency = transparency
+
+    def run(self):
+        try:
+            self.optimizer.apply(
+                self.animations,
+                self.transparency
+            )
+
+            actual_state = self.optimizer.get_state()
+
+            if actual_state["animations"] != self.animations:
+                raise RuntimeError(
+                    "Windows no confirmó el estado de las animaciones."
+                )
+
+            if actual_state["transparency"] != self.transparency:
+                raise RuntimeError(
+                    "Windows no confirmó el estado de las transparencias."
+                )
+
+            self.finished_successfully.emit(actual_state)
+
+        except Exception as error:
+            self.failed.emit(str(error))
 
 
 class MainWindow(QMainWindow):
@@ -124,7 +207,7 @@ class MainWindow(QMainWindow):
         header.addLayout(title_layout)
         header.addStretch()
 
-        version = QLabel("v1.0")
+        version = QLabel("v1.0.1")
         version.setAlignment(Qt.AlignmentFlag.AlignCenter)
         version.setStyleSheet("""
             QLabel {
@@ -234,7 +317,7 @@ class MainWindow(QMainWindow):
         bottom = QHBoxLayout()
         bottom.setSpacing(12)
 
-        self.restore_button = QPushButton("↺   Restaurar configuración")
+        self.restore_button = QPushButton("↺  Restaurar configuración")
         self.restore_button.setCursor(Qt.CursorShape.PointingHandCursor)
         self.restore_button.setMinimumHeight(38)
         self.restore_button.setStyleSheet("""
@@ -329,17 +412,26 @@ class MainWindow(QMainWindow):
         toggle = ToggleSwitch()
         switch_layout.addWidget(toggle, alignment=Qt.AlignmentFlag.AlignCenter)
 
-        label = QLabel(checkbox_text)
+        label = QLabel("Activado" if toggle.isChecked() else "Desactivado")
         label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         label.setStyleSheet("color: #B8B8C3; font-size: 10px; font-weight: 600;")
-        switch_layout.addWidget(label)
 
+        toggle.toggled.connect(
+            lambda checked: label.setText(
+                "Activado" if checked else "Desactivado"
+            )
+        )
+
+        switch_layout.addWidget(label)
         layout.addLayout(switch_layout)
 
         if title == "Animaciones":
             self.animations_toggle = toggle
+            self.animations_label = label
+
         elif title == "Transparencias":
             self.transparency_toggle = toggle
+            self.transparency_label = label
 
         return card
 
@@ -356,11 +448,113 @@ class MainWindow(QMainWindow):
             self.animations_toggle.blockSignals(False)
             self.transparency_toggle.blockSignals(False)
 
+        self.animations_label.setText(
+            "Activado" if state["animations"] else "Desactivado"
+        )
+
+        self.transparency_label.setText(
+            "Activado" if state["transparency"] else "Desactivado"
+        )
+
         self.status_label.setText("Configuración detectada correctamente")
         self.status_indicator.setStyleSheet("color: #A78BFA; font-size: 19px;")
 
+    
+        
     def on_toggle_changed(self, _checked):
-        self.apply_changes(show_message=False)
+
+        toggle = self.sender()
+
+        # Evitar cambios simultáneos.
+        self.animations_toggle.setEnabled(False)
+        self.transparency_toggle.setEnabled(False)
+
+        # Mostrar carga únicamente en el toggle seleccionado.
+        toggle.set_loading(True)
+
+        # Obtener el label correspondiente.
+        label = (
+            self.animations_label
+            if toggle == self.animations_toggle
+            else self.transparency_label
+        )
+
+        # Actualizar texto de estado.
+        label.setText(
+            "Aplicando..." if toggle.isChecked()
+            else "Desactivando..."
+        )
+
+        self.status_label.setText("Aplicando cambios...")
+        self.status_indicator.setStyleSheet(
+            "color: #F59E0B; font-size: 19px;"
+        )
+
+        # Ejecutar cambios en segundo plano.
+        self.worker = ApplyWorker(
+            self.optimizer,
+            self.animations_toggle.isChecked(),
+            self.transparency_toggle.isChecked()
+        )
+
+        self.worker.finished_successfully.connect(
+            self.on_apply_success
+        )
+
+        self.worker.failed.connect(
+            self.on_apply_error
+        )
+
+        self.worker.start()
+
+
+
+    def on_apply_success(self, actual_state):
+
+        # Detener indicador de carga.
+        self.animations_toggle.set_loading(False)
+        self.transparency_toggle.set_loading(False)
+
+        # Actualizar textos.
+        self.animations_label.setText(
+            "Activado" if actual_state["animations"] else "Desactivado"
+        )
+
+        self.transparency_label.setText(
+            "Activado" if actual_state["transparency"] else "Desactivado"
+        )
+
+        # Habilitar interruptores.
+        self.animations_toggle.setEnabled(True)
+        self.transparency_toggle.setEnabled(True)
+
+        self.status_label.setText("Cambios aplicados correctamente")
+        self.status_indicator.setStyleSheet(
+            "color: #22C55E; font-size: 19px;"
+        )
+
+
+    def on_apply_error(self, error):
+
+        self.animations_toggle.set_loading(False)
+        self.transparency_toggle.set_loading(False)
+
+        self.animations_toggle.setEnabled(True)
+        self.transparency_toggle.setEnabled(True)
+
+        self.load_settings()
+
+        self.status_label.setText("Error al aplicar cambios")
+        self.status_indicator.setStyleSheet(
+            "color: #EF4444; font-size: 19px;"
+        )
+
+        QMessageBox.critical(
+            self,
+            "Error",
+            f"No se pudieron aplicar los cambios:\n\n{error}"
+        )
+
 
     def apply_changes(self, show_message=True):
         animations = self.animations_toggle.isChecked()
