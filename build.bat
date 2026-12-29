@@ -17,6 +17,12 @@ if errorlevel 1 (
     exit /b 1
 )
 
+if not exist version.txt (
+    echo ERROR: No se encontro version.txt.
+    pause
+    exit /b 1
+)
+
 echo Limpiando compilaciones anteriores...
 
 if exist build rmdir /s /q build
@@ -35,6 +41,7 @@ python -m PyInstaller ^
     --name WindowsOptimizer ^
     --icon=assets\windowsOptimizer.ico ^
     --add-data "assets\windowsOptimizer.ico;assets" ^
+    --add-data "version.txt;." ^
     main.py
 
 if errorlevel 1 goto error
@@ -44,19 +51,11 @@ set "EXE_PATH=%CD%\dist\WindowsOptimizer\WindowsOptimizer.exe"
 if not exist "%EXE_PATH%" goto error
 
 echo.
-echo Creando acceso directo...
-
-powershell -NoProfile -ExecutionPolicy Bypass -Command "$desktop=[Environment]::GetFolderPath('Desktop'); $shell=New-Object -ComObject WScript.Shell; $shortcut=$shell.CreateShortcut((Join-Path $desktop 'Windows Optimizer.lnk')); $shortcut.TargetPath='%EXE_PATH%'; $shortcut.WorkingDirectory='%CD%\dist\WindowsOptimizer'; $shortcut.IconLocation='%EXE_PATH%,0'; $shortcut.Save()"
-
-if errorlevel 1 goto error
-
-echo.
 echo ======================================
 echo   COMPILACION FINALIZADA CORRECTAMENTE
 echo ======================================
 echo.
 echo Ejecutable: dist\WindowsOptimizer\WindowsOptimizer.exe
-echo Acceso directo actualizado.
 echo.
 
 pause

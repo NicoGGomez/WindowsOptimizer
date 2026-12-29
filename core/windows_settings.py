@@ -32,23 +32,23 @@ class WindowsSettings:
         r"\Explorer\VisualEffects"
     )
 
-    SPI_SETANIMATION = 0x0049
+    SPI_SETANIMATION = 0x0049 # Configura animación de ventanas.
 
-    SPI_GETMENUANIMATION = 0x1002
-    SPI_SETMENUANIMATION = 0x1003
-    SPI_GETCOMBOBOXANIMATION = 0x1004
-    SPI_SETCOMBOBOXANIMATION = 0x1005
-    SPI_GETLISTBOXSMOOTHSCROLLING = 0x1006
-    SPI_SETLISTBOXSMOOTHSCROLLING = 0x1007
-    SPI_GETSELECTIONFADE = 0x1014
-    SPI_SETSELECTIONFADE = 0x1015
-    SPI_GETTOOLTIPANIMATION = 0x1016
-    SPI_SETTOOLTIPANIMATION = 0x1017
-    SPI_GETCLIENTAREAANIMATION = 0x1042
-    SPI_SETCLIENTAREAANIMATION = 0x1043
+    SPI_GETMENUANIMATION = 0x1002 # Consulta animación de menús.
+    SPI_SETMENUANIMATION = 0x1003 # Activa/desactiva animación de menús.
+    SPI_GETCOMBOBOXANIMATION = 0x1004 # Consulta animación de ComboBox.
+    SPI_SETCOMBOBOXANIMATION = 0x1005 # Modifica animación de ComboBox.
+    SPI_GETLISTBOXSMOOTHSCROLLING = 0x1006 # Consulta desplazamiento suave.
+    SPI_SETLISTBOXSMOOTHSCROLLING = 0x1007 # Modifica desplazamiento suave.
+    SPI_GETSELECTIONFADE = 0x1014 # Consulta efecto de desvanecimiento.
+    SPI_SETSELECTIONFADE = 0x1015 # Modifica efecto de desvanecimiento.
+    SPI_GETTOOLTIPANIMATION = 0x1016 # Consulta animación de Tooltips.
+    SPI_SETTOOLTIPANIMATION = 0x1017 # Modifica animación de Tooltips.
+    SPI_GETCLIENTAREAANIMATION = 0x1042 # Consulta animaciones del área cliente.
+    SPI_SETCLIENTAREAANIMATION = 0x1043 # Modifica animaciones del área cliente.
 
-    SPIF_UPDATEINIFILE = 0x01
-    SPIF_SENDCHANGE = 0x02
+    SPIF_UPDATEINIFILE = 0x01 # solicita guardar el cambio en la configuración del usuario.
+    SPIF_SENDCHANGE = 0x02 # notifica a las aplicaciones que hubo un cambio.
 
     def __init__(self):
         self.user32 = ctypes.WinDLL("user32", use_last_error=True)
@@ -99,10 +99,7 @@ class WindowsSettings:
         return bool(data[4] & 0x02)
 
     def _set_pvparam_boolean(self, action, enabled):
-        """
-        Call SystemParametersInfo actions whose BOOL is encoded as the pvParam
-        pointer value itself (1 or 0), not as a pointer to a BOOL variable.
-        """
+        """Envía el valor booleano directamente en pvParam (1 o 0)."""
         result = self.user32.SystemParametersInfoW(
             action,
             0,
@@ -114,7 +111,7 @@ class WindowsSettings:
             raise ctypes.WinError(ctypes.get_last_error())
 
     def set_accessibility_animations(self, enabled):
-        """Toggle the six remaining animation effects using native Win32 APIs."""
+        """Activa o desactiva seis efectos de animación mediante APIs nativas de Win32."""
         enabled = bool(enabled)
 
         # These SPI_SET actions expect pvParam = (PVOID)TRUE/FALSE.
@@ -132,7 +129,7 @@ class WindowsSettings:
             self._set_pvparam_boolean(action, enabled)
 
     def set_minimize_animations(self, enabled):
-        """Set the separate minimize/restore window animation setting."""
+        """Activa o desactiva la animación de minimizar y restaurar ventanas."""
         animation_info = ANIMATIONINFO()
         animation_info.cbSize = ctypes.sizeof(ANIMATIONINFO)
         animation_info.iMinAnimate = int(bool(enabled))

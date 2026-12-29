@@ -15,6 +15,12 @@ from PySide6.QtWidgets import (
 )
 
 from core.optimizer import Optimizer
+from version import APP_VERSION
+from updater.update_manager import (
+    UpdateCheckWorker,
+    UpdateDownloadWorker,
+    launch_installer,
+)
 from pathlib import Path
 
 
@@ -207,7 +213,7 @@ class MainWindow(QMainWindow):
         header.addLayout(title_layout)
         header.addStretch()
 
-        version = QLabel("v1.0.1")
+        version = QLabel(f"v{APP_VERSION}")
         version.setAlignment(Qt.AlignmentFlag.AlignCenter)
         version.setStyleSheet("""
             QLabel {
@@ -340,6 +346,31 @@ class MainWindow(QMainWindow):
             }
         """)
         bottom.addWidget(self.restore_button)
+
+        self.update_button = QPushButton("↻  Buscar actualizaciones")
+        self.update_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.update_button.setMinimumHeight(38)
+        self.update_button.setStyleSheet("""
+            QPushButton {
+                background-color: #29213F;
+                color: #D8CCFF;
+                border: 1px solid #51416F;
+                border-radius: 9px;
+                padding: 8px 14px;
+                font-size: 11px;
+                font-weight: 600;
+            }
+            QPushButton:hover {
+                background-color: #382B55;
+                color: #FFFFFF;
+            }
+            QPushButton:disabled {
+                color: #777784;
+                background-color: #20202A;
+                border-color: #353541;
+            }
+        """)
+        bottom.addWidget(self.update_button)
         bottom.addStretch()
 
         footer = QLabel("WINDOWS OPTIMIZER  •  LIGHTWEIGHT SYSTEM UTILITY")
@@ -357,6 +388,106 @@ class MainWindow(QMainWindow):
         self.animations_toggle.toggled.connect(self.on_toggle_changed)
         self.transparency_toggle.toggled.connect(self.on_toggle_changed)
         self.restore_button.clicked.connect(self.restore_settings)
+        self.update_button.clicked.connect(self.check_for_updates)
+        QTimer.singleShot(1800, lambda: self.check_for_updates(manual=False))
+
+    def check_for_updates(self, manual=True):
+        if hasattr(self, "update_check_worker") and self.update_check_worker.isRunning():
+            return
+
+        self.update_button.setEnabled(False)
+        if manual:
+            self.update_button.setText("Comprobando...")
+
+        self.update_check_worker = UpdateCheckWorker(self)
+        self.update_check_worker.update_available.connect(self.on_update_available)
+        self.update_check_worker.up_to_date.connect(
+            lambda: self.on_update_up_to_date(manual)
+        )
+        self.update_check_worker.failed.connect(
+            lambda error: self.on_update_check_failed(error, manual)
+        )
+        self.update_check_worker.finished.connect(self.restore_update_button)
+        self.update_check_worker.start()
+
+    def restore_update_button(self):
+        self.update_button.setEnabled(True)
+        self.update_button.setText("↻  Buscar actualizaciones")
+
+    def on_update_up_to_date(self, manual):
+        if manual:
+            QMessageBox.information(
+                self,
+                "Windows Optimizer",
+                f"Ya tenés la última versión ({APP_VERSION}).",
+            )
+
+    def on_update_check_failed(self, error, manual):
+        if manual:
+            QMessageBox.warning(
+                self,
+                "No se pudo buscar actualizaciones",
+                f"No fue posible consultar GitHub.\n\n{error}",
+            )
+
+    def on_update_available(self, release_info):
+        notes = release_info.get("notes") or "No se publicaron detalles para esta versión."
+        message = (
+            f"Está disponible Windows Optimizer {release_info['version']}.\n"
+            f"Tu versión actual: {APP_VERSION}.\n\n"
+            f"Novedades:\n{notes[:2500]}\n\n"
+            "¿Querés descargar e instalar la actualización ahora?"
+        )
+        answer = QMessageBox.question(
+            self,
+            "Nueva actualización disponible",
+            message,
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.Yes,
+        )
+        if answer != QMessageBox.StandardButton.Yes:
+            return
+
+        self.update_button.setEnabled(False)
+        self.update_button.setText("Descargando...")
+        self.update_download_worker = UpdateDownloadWorker(release_info, self)
+        self.update_download_worker.progress.connect(
+            lambda value: self.update_button.setText(f"Descargando... {value}%")
+        )
+        self.update_download_worker.downloaded.connect(self.on_update_downloaded)
+        self.update_download_worker.failed.connect(self.on_update_download_failed)
+        self.update_download_worker.finished.connect(self.restore_update_button)
+        self.update_download_worker.start()
+
+    def on_update_downloaded(self, installer_path):
+        answer = QMessageBox.question(
+            self,
+            "Descarga completada",
+            "La actualización se descargó correctamente. "
+            "Windows Optimizer se cerrará para iniciar el instalador.\n\n"
+            "¿Continuar?",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.Yes,
+        )
+        if answer != QMessageBox.StandardButton.Yes:
+            return
+        try:
+            launch_installer(installer_path)
+            from PySide6.QtWidgets import QApplication
+            QApplication.quit()
+        except Exception as error:
+            QMessageBox.critical(
+                self,
+                "Error al iniciar la actualización",
+                str(error),
+            )
+
+    def on_update_download_failed(self, error):
+        QMessageBox.critical(
+            self,
+            "Error de descarga",
+            f"No se pudo descargar la actualización.\n\n{error}",
+        )
 
     def create_setting_card(self, title, description, checkbox_text, symbol):
         card = QFrame()

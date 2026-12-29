@@ -1,15 +1,6 @@
-#define AppName "Windows Optimizer"
-#define AppVersion "1.0.1"
-#define AppExe "WindowsOptimizer.exe"
-
 
 #define AppName "Windows Optimizer"
-#define AppVersion "1.0.1"
-#define AppExe "WindowsOptimizer.exe"
-
-
-#define AppName "Windows Optimizer"
-#define AppVersion "1.0.1"
+#define AppVersion "1.1.0"
 #define AppExe "WindowsOptimizer.exe"
 
 [Setup]
@@ -28,6 +19,7 @@ SolidCompression=yes
 WizardStyle=modern
 PrivilegesRequired=admin
 ArchitecturesInstallIn64BitMode=x64compatible
+CloseApplications=yes
 
 [Languages]
 Name: "spanish"; MessagesFile: "compiler:Languages\Spanish.isl"
